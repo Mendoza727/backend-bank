@@ -5,7 +5,7 @@ import {
   DatabaseConnection,
 } from "../interfaces/database.interface";
 
-import { environment  as env}  from "@/config/environment";
+import { environment  as env}  from "../../config/environment";
 
 class MySQLConnection implements DatabaseConnection {
   constructor(private connection: PoolConnection) {}

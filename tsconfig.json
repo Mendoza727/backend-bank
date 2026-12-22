@@ -12,10 +12,6 @@
     "rootDir": "./src",
     "outDir": "./dist",
 
-    "paths": {
-      "@/*": ["./src/*"]
-    },
-
     "sourceMap": true,
     "removeComments": true,
     "noUnusedLocals": true,
