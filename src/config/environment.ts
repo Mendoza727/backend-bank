@@ -1,27 +1,51 @@
+
 import dotenv from "dotenv";
+import { z } from "zod";
 
 dotenv.config();
 
+const environmentSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "production", "test"])
+    .default("development"),
+
+  PORT: z.coerce.number().default(3000),
+
+  APP_NAME: z.string().default("BancoXYZ"),
+
+  DB_HOST: z.string().min(1),
+  DB_PORT: z.coerce.number().default(3306),
+  DB_NAME: z.string().min(1),
+  DB_USER: z.string().min(1),
+  DB_PASSWORD: z.string().min(1),
+
+  JWT_SECRET: z.string().min(32),
+  JWT_EXPIRES_IN: z.string().default("900"),
+
+  CORS_ORIGIN: z.string().default("http://localhost:3000"),
+});
+
+const env = environmentSchema.parse(process.env);
+
 export const environment = {
-    NODE_ENV: process.env.NODE_ENV,
-    PORT: process.env.PORT,
-    APP_NAME: process.env.APP_NAME,
-    
-    DATABASE: {
-        HOST: process.env.DB_HOST,
-        PORT: process.env.DB_PORT,
-        NAME: process.env.DB_NAME,
-        USER: process.env.DB_USER,
-        PASSWORD: process.env.DB_PASSWORD,
-    },
+  NODE_ENV: env.NODE_ENV,
+  PORT: env.PORT,
+  APP_NAME: env.APP_NAME,
 
-    SECURITY: {
-        JWT_SECRET: process.env.JWT_SECRET,
-        JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN,
-    },
+  DATABASE: {
+    HOST: env.DB_HOST,
+    PORT: env.DB_PORT,
+    NAME: env.DB_NAME,
+    USER: env.DB_USER,
+    PASSWORD: env.DB_PASSWORD,
+  },
 
-    CORS: {
-        ORIGIN: process.env.CORS_ORIGIN,
-    },
+  SECURITY: {
+    JWT_SECRET: env.JWT_SECRET,
+    JWT_EXPIRES_IN: env.JWT_EXPIRES_IN,
+  },
 
-}
+  CORS: {
+    ORIGIN: env.CORS_ORIGIN,
+  },
+};
