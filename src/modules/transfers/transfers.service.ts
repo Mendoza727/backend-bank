@@ -122,6 +122,29 @@ async function transfer(
   }
 }
 
+async function listTransfers(userId: string) {
+  const account = await accountsRepository.findAccountByUserId(userId);
+
+  if (!account) {
+    throw new AppError("No hay ninguna cuenta asociada a este usuario", 404);
+  }
+
+  const transfers = await transfersRepository.findTransfersByAccountId(
+    account.id,
+  );
+
+  return transfers.map((transfer) => ({
+    value: Number(transfer.value),
+    date: transfer.transfer_date,
+    currency: transfer.currency,
+    payeer: {
+      document: transfer.payee_document,
+      name: transfer.payee_name,
+    },
+  }));
+}
+
 export default {
   transfer,
+  listTransfers,
 };

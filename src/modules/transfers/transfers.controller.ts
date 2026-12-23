@@ -25,6 +25,15 @@ const transfer: RequestHandler = async (req, res) => {
   res.json(result);
 };
 
+const list: RequestHandler = async (_req, res) => {
+  const { userId } = res.locals;
+
+  const result = await transfersService.listTransfers(userId);
+
+  res.status(200).json(result);
+};
+
 export default {
-    transfer
-}
+  transfer,
+  list
+};

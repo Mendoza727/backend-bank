@@ -23,6 +23,14 @@ interface ExistingTransfer {
   transfer_date: string;
 }
 
+interface TransferRow {
+  value: string;
+  currency: string;
+  payee_document: string;
+  payee_name: string;
+  transfer_date: string;
+}
+
 async function findPayeeByDocument(document: string): Promise<Payee | null> {
   const rows = await db.query<Payee[]>(
     `
@@ -91,8 +99,29 @@ async function findTransferByKey(
   return rows[0] ?? null;
 }
 
+async function findTransfersByAccountId(
+  accountId: number,
+): Promise<TransferRow[]> {
+  return db.query<TransferRow[]>(
+    `
+      SELECT
+        value,
+        currency,
+        payee_document,
+        payee_name,
+        DATE_FORMAT(transfer_date, '%Y-%m-%d') AS transfer_date
+      FROM transfers
+      WHERE account_id = ?
+        AND status <> 'failed'
+      ORDER BY id DESC
+    `,
+    [accountId],
+  );
+}
+
 export default {
   findPayeeByDocument,
   createTransfer,
-  findTransferByKey
+  findTransferByKey,
+  findTransfersByAccountId
 };
