@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { environment } from "./config/environment";
+import errorHandler from "./shared/middlewares/error-handler";
 
 const app = express();
 
@@ -24,4 +25,5 @@ app.get("/health", (_req, res) => {
     });
 });
 
+app.use(errorHandler);
 export default app;
