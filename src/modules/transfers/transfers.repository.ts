@@ -1,5 +1,6 @@
 import { db } from "../../db/pool";
 import type { DatabaseConnection } from "../../db/interfaces/database.interface";
+import type { ResultSetHeader } from "mysql2";
 
 interface Payee {
   document: string;
@@ -29,6 +30,12 @@ interface TransferRow {
   payee_document: string;
   payee_name: string;
   transfer_date: string;
+}
+
+interface DueTransfer {
+  id: number;
+  user_id: number;
+  value: string;
 }
 
 async function findPayeeByDocument(document: string): Promise<Payee | null> {
@@ -119,9 +126,42 @@ async function findTransfersByAccountId(
   );
 }
 
+async function findDueTransfers(today: string): Promise<DueTransfer[]> {
+  return db.query<DueTransfer[]>(
+    `
+      SELECT t.id, a.user_id, t.value
+      FROM transfers t
+      JOIN accounts a ON a.id = t.account_id
+      WHERE t.status = 'scheduled'
+        AND t.transfer_date <= ?
+      ORDER BY t.id
+    `,
+    [today],
+  );
+}
+
+async function finishTransfer(
+  connection: DatabaseConnection,
+  id: number,
+  status: "completed" | "failed",
+): Promise<boolean> {
+  const result = await connection.execute<ResultSetHeader>(
+    `
+      UPDATE transfers
+      SET status = ?
+      WHERE id = ? AND status = 'scheduled'
+    `,
+    [status, id],
+  );
+
+  return result.affectedRows === 1;
+}
+
 export default {
   findPayeeByDocument,
   createTransfer,
   findTransferByKey,
-  findTransfersByAccountId
+  findTransfersByAccountId,
+  findDueTransfers,
+  finishTransfer
 };
