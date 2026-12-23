@@ -35,10 +35,7 @@ async function transfer(
   const account = await accountsRepository.findAccountByUserId(userId);
 
   if (!account) {
-    throw new AppError(
-      "No hay ninguna cuenta asociada a este usuario",
-      404,
-    );
+    throw new AppError("No hay ninguna cuenta asociada a este usuario", 404);
   }
 
   // 4. Si la moneda no es la de la cuenta → 400
@@ -58,6 +55,35 @@ async function transfer(
     await connection.beginTransaction();
 
     await accountsRepository.lockAccount(connection, userId);
+
+    // Comprobar si la transferencia ya fue procesada.
+    if (idempotencyKey) {
+      const existing = await transfersRepository.findTransferByKey(
+        connection,
+        account.id,
+        idempotencyKey,
+      );
+
+      if (existing) {
+        const isSameTransfer =
+          Number(existing.value) === input.value &&
+          existing.payee_document === input.payeerDocument &&
+          existing.transfer_date === input.transferDate;
+
+        if (!isSameTransfer) {
+          throw new AppError(
+            "La clave de idempotencia ya fue utilizada para otra transferencia",
+            400,
+          );
+        }
+
+        await connection.commit();
+
+        return {
+          status: "success",
+        };
+      }
+    }
 
     await transfersRepository.createTransfer(connection, {
       accountId: account.id,

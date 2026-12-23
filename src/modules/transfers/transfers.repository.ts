@@ -17,6 +17,12 @@ interface NewTransfer {
   idempotencyKey: string | null;
 }
 
+interface ExistingTransfer {
+  value: string;
+  payee_document: string;
+  transfer_date: string;
+}
+
 async function findPayeeByDocument(document: string): Promise<Payee | null> {
   const rows = await db.query<Payee[]>(
     `
@@ -64,7 +70,29 @@ async function createTransfer(
   );
 }
 
+async function findTransferByKey(
+  connection: DatabaseConnection,
+  accountId: number,
+  idempotencyKey: string,
+): Promise<ExistingTransfer | null> {
+  const rows = await connection.execute<ExistingTransfer[]>(
+    `
+        SELECT
+          value,
+          payee_document,
+          DATE_FORMAT(transfer_date, '%Y-%m-%d') AS transfer_date
+        FROM transfers
+        WHERE account_id = ? AND idempotency_key = ?
+        LIMIT 1
+      `,
+    [accountId, idempotencyKey],
+  );
+
+  return rows[0] ?? null;
+}
+
 export default {
   findPayeeByDocument,
   createTransfer,
+  findTransferByKey
 };

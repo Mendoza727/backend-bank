@@ -5,6 +5,7 @@ import { environment } from "./config/environment";
 import errorHandler from "./shared/middlewares/error-handler";
 import authRoutes from "./modules/auth/auth.routes";
 import accountRoutes from "./modules/accounts/accounts.routes";
+import transfersRoutes from "./modules/transfers/transfers.routes";
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.get("/health", (_req, res) => {
 // rutas
 app.use(authRoutes);
 app.use(accountRoutes);
+app.use(transfersRoutes);
 
 // interceptor de errores globales
 app.use(errorHandler);
