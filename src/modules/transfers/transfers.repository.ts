@@ -1,3 +1,4 @@
+
 import { db } from "../../db/pool";
 
 interface Payee {
@@ -22,5 +23,5 @@ async function findPayeeByDocument(document: string): Promise<Payee | null> {
 }
 
 export default {
-    findPayeeByDocument
+  findPayeeByDocument
 };
