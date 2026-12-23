@@ -4,6 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { environment } from "./config/environment";
 import errorHandler from "./shared/middlewares/error-handler";
+import authRoutes from "./modules/auth/auth.routes";
 
 const app = express();
 
@@ -15,6 +16,7 @@ app.use(cors({
 }));
 
 app.use(express.json());
+app.use(authRoutes); 
 
 // health check
 app.get("/health", (_req, res) => {
