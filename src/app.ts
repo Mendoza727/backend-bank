@@ -1,31 +1,39 @@
-// imports library
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { environment } from "./config/environment";
 import errorHandler from "./shared/middlewares/error-handler";
 import authRoutes from "./modules/auth/auth.routes";
+import accountRoutes from "./modules/accounts/accounts.routes";
 
 const app = express();
 
 app.use(helmet());
 
-app.use(cors({
+app.use(
+  cors({
     origin: environment.CORS.ORIGIN,
     credentials: true,
-}));
+  }),
+);
 
 app.use(express.json());
-app.use(authRoutes); 
 
-// health check
+// llamado para comprobar que el api funciona
 app.get("/health", (_req, res) => {
-    res.json({
-        status: 'OK',
-        env: environment.NODE_ENV,
-        app: environment.APP_NAME
+    res.status(200).json({
+      status: "OK",
+      env: environment.NODE_ENV,
+      app: environment.APP_NAME,
     });
-});
+  });
 
+  
+// rutas
+app.use(authRoutes);
+app.use(accountRoutes);
+
+// interceptor de errores globales
 app.use(errorHandler);
+
 export default app;
