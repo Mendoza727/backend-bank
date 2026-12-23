@@ -44,7 +44,17 @@ async function debitAccount(
   return result.affectedRows === 1;
 }
 
+async function lockAccount(
+  connection: DatabaseConnection,
+  userId: string,
+): Promise<void> {
+  await connection.execute(
+    "SELECT id FROM accounts WHERE user_id = ? FOR UPDATE",
+    [userId],
+  );
+}
 export default {
     findAccountByUserId,
-    debitAccount
+    debitAccount,
+    lockAccount
 };
