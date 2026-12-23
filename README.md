@@ -4,19 +4,16 @@ API REST en Node.js, TypeScript y Express con base de datos MySQL.
 
 ## Estado actual
 
-El proyecto tiene lista la base (servidor, configuración, base de datos y Docker), pero todavía no la lógica de negocio.
-
-| Parte | Estado |
+| Funcionalidad | Estado |
 | --- | --- |
-| Servidor Express con `helmet`, `cors` y JSON | Listo |
-| Validación de variables de entorno con Zod | Listo |
-| Pool de MySQL y adaptador de base de datos | Listo; solo lo usa `db:status`, ningún endpoint todavía |
-| Migraciones SQL con control de versión y checksum | Listo |
-| Docker (API + MySQL) | Listo |
-| Endpoint `GET /health` | Listo |
-| Registro, login y JWT | Pendiente (`bcryptjs` y `jsonwebtoken` instalados, sin usar) |
-| Endpoints de usuarios, cuentas y transferencias | Pendiente (solo existen las tablas) |
-| Pruebas automatizadas | Pendiente (no hay script `test`) |
+| Login con JWT | Listo |
+| Consulta de saldo | Listo |
+| Transferencias inmediatas, con protección contra cobros dobles | Listo |
+| Guardar transferencias agendadas | Listo |
+| Listado de transferencias | Listo |
+| Pruebas unitarias y colección de Postman | Listo |
+| Ejecutar las transferencias agendadas al llegar su fecha | **Pendiente**: quedan como `scheduled` y no se descuentan |
+| Registro de usuarios | No incluido; se usa un usuario de prueba |
 
 ## Tecnologías
 
@@ -24,7 +21,9 @@ El proyecto tiene lista la base (servidor, configuración, base de datos y Docke
 - Express 5, Helmet y CORS
 - MySQL 8.4 con `mysql2`
 - Zod y dotenv para la configuración
+- `bcryptjs` y `jsonwebtoken` para la autenticación
 - `tsx` para desarrollo
+- Ejecutor de pruebas de Node (`node:test`)
 - Docker Compose
 
 ## Requisitos
@@ -78,6 +77,7 @@ MySQL corre en Docker y la API en tu máquina, con recarga automática.
 ```bash
 docker compose up -d --wait db
 npm run db:migrate
+npm run db:seed
 npm run dev
 ```
 
@@ -86,6 +86,7 @@ npm run dev
 ```bash
 docker compose up -d --build --wait db api
 npm run db:migrate
+npm run db:seed
 ```
 
 Las migraciones también se pueden ejecutar dentro del contenedor con `docker compose exec api npm run db:migrate:build`. En esta opción la API corre con `NODE_ENV=production` y, si cambias código, debes repetir el comando con `--build`.
@@ -95,6 +96,126 @@ No uses las dos opciones a la vez, porque ambas ocupan el puerto 3000. Para pasa
 ```bash
 docker compose stop api
 ```
+
+### Datos de prueba
+
+`npm run db:seed` crea este usuario. Si ya existe, no lo modifica:
+
+| Dato | Valor |
+| --- | --- |
+| Correo | `prueba@bancoxyz.com` |
+| Contraseña | `Prueba123!` |
+| Saldo inicial | 1.000.000 COP |
+
+La contraseña es pública, por eso el comando no se ejecuta con `NODE_ENV=production`. Las migraciones crean estos destinatarios:
+
+| Documento | Nombre |
+| --- | --- |
+| `900000001` | Carlos Andrés Rodríguez |
+| `900000002` | María Fernanda Torres |
+| `1000000001` | Juan Sebastián Martínez |
+
+## API
+
+| Método y ruta | Token | Qué hace |
+| --- | --- | --- |
+| `GET /health` | No | Indica si la API está encendida |
+| `POST /login` | No | Inicia sesión y devuelve el token |
+| `GET /balance` | Sí | Devuelve la moneda y el saldo |
+| `POST /transfer` | Sí | Transfiere hoy o agenda para una fecha futura |
+| `GET /transferlist` | Sí | Lista las transferencias, de la más reciente a la más antigua |
+
+Las rutas con token necesitan el header `Authorization: Bearer <token>`. El token dura lo que indique `JWT_EXPIRES_IN`, en segundos.
+
+### `POST /login`
+
+```json
+{ "email": "prueba@bancoxyz.com", "password": "Prueba123!" }
+```
+
+```json
+{
+  "token": "eyJ...",
+  "user": { "id": 1, "name": "Usuario de Prueba", "email": "prueba@bancoxyz.com" }
+}
+```
+
+### `GET /balance`
+
+```json
+{ "currency": "COP", "accountBalance": 1000000 }
+```
+
+### `POST /transfer`
+
+```json
+{
+  "value": 1500.5,
+  "currency": "COP",
+  "payeerDocument": "900000001",
+  "transferDate": "2026-12-30"
+}
+```
+
+```json
+{ "status": "success" }
+```
+
+- `value` es un número mayor que 0, con máximo 2 decimales.
+- `currency` debe ser la moneda de la cuenta.
+- `payeerDocument` debe pertenecer a un destinatario existente.
+- `transferDate` usa la fecha de Bogotá. Si es hoy, descuenta el saldo; si es futura, solo agenda.
+
+**Reintentos sin cobro doble:** envía el header opcional `Idempotency-Key` con un código único por transferencia, de máximo 64 caracteres. Si repites la petición con el mismo código y los mismos datos, responde `success` sin volver a cobrar. Con otros datos, responde `400`.
+
+### `GET /transferlist`
+
+```json
+[
+  {
+    "value": 1500.5,
+    "date": "2026-12-30",
+    "currency": "COP",
+    "payeer": { "document": "900000001", "name": "Carlos Andrés Rodríguez" }
+  }
+]
+```
+
+Incluye las agendadas, que se reconocen por su fecha futura.
+
+### Errores
+
+Todos los errores de estas rutas tienen la misma forma:
+
+```json
+{ "status": "error", "message": "Saldo insuficiente" }
+```
+
+| Código | Cuándo |
+| --- | --- |
+| `400` | Datos inválidos, saldo insuficiente, fecha pasada, otra moneda o destinatario inexistente |
+| `401` | Credenciales incorrectas, o token ausente, inválido o vencido |
+| `404` | El usuario no tiene cuenta |
+| `500` | Error interno; el detalle solo aparece en la consola del servidor |
+
+## Pruebas
+
+### Pruebas unitarias
+
+```bash
+npm test
+```
+
+No necesitan Docker, `.env` ni base de datos: las consultas están simuladas. Cubren el login, la protección de rutas, el saldo, las validaciones, las transacciones, la idempotencia y los errores. Al estar simuladas, no comprueban el SQL ni los bloqueos de MySQL.
+
+### Postman
+
+1. Inicia la API con los datos de prueba.
+2. En Postman, usa **Import** y elige `postman/bancoxyz.postman_collection.json`.
+3. Ejecuta **Autenticación > Login**; guarda el token automáticamente.
+4. Usa las demás peticiones, o ejecuta la colección completa en orden con **Run collection**.
+
+Cada ejecución completa descuenta 1.000 COP de la cuenta de prueba y agenda una transferencia. Si la API no está en `http://localhost:3000`, cambia la variable `baseUrl` de la colección.
 
 ## Probar que funciona
 
@@ -106,7 +227,7 @@ docker compose stop api
 
    `/health` no consulta la base de datos: un `OK` solo confirma que la API está encendida.
 
-2. Base de datos: `npm run db:status` debe mostrar las migraciones `001` a `005`.
+2. Base de datos: `npm run db:status` debe mostrar las migraciones `001` a `007`.
 
 3. Tipos: `npm run typecheck` debe terminar sin errores.
 
@@ -138,9 +259,11 @@ Con `npm run dev`, presiona `Ctrl + C`. Para los contenedores:
 | `npm run dev` | API en desarrollo con recarga automática |
 | `npm run build` | Compila TypeScript a `dist/` |
 | `npm start` | Ejecuta la versión compilada (requiere `build`) |
-| `npm run typecheck` | Revisa tipos sin compilar |
+| `npm run typecheck` | Revisa los tipos del código y de las pruebas |
+| `npm test` | Ejecuta las pruebas unitarias |
 | `npm run db:migrate` | Aplica las migraciones pendientes |
 | `npm run db:status` | Muestra las migraciones aplicadas |
+| `npm run db:seed` | Crea el usuario de prueba |
 | `npm run db:migrate:build` | Aplica migraciones con el código compilado; necesita la carpeta `src/db/migrations` |
 
 ## Base de datos
@@ -150,27 +273,44 @@ Con `npm run dev`, presiona `Ctrl + C`. Para los contenedores:
 | `users` | Nombre, email único y hash de contraseña |
 | `currencies` | Monedas; incluye `COP`, `USD` y `BRL` |
 | `accounts` | Una cuenta por usuario, con moneda y saldo no negativo |
-| `transfers` | Transferencias con beneficiario, valor, fecha y estado (`scheduled`, `completed`, `failed`) |
+| `payees` | Destinatarios: documento y nombre |
+| `transfers` | Transferencias con destinatario, valor, fecha, estado (`scheduled`, `completed`, `failed`) y clave de idempotencia |
 | `schema_migrations` | Control de migraciones aplicadas |
 
-Para cambiar el esquema, crea un archivo nuevo en `src/db/migrations` con el siguiente número, por ejemplo `006_nombre.sql`. No edites una migración ya aplicada: el checksum cambia y `db:migrate` falla.
+Para cambiar el esquema, crea un archivo nuevo en `src/db/migrations` con el siguiente número, por ejemplo `008_nombre.sql`. No edites una migración ya aplicada: el checksum cambia y `db:migrate` falla.
 
 ## Estructura
 
 ```text
 src/
 ├── server.ts               # Arranque del servidor
-├── app.ts                  # Express, middlewares y /health
+├── app.ts                  # Express, middlewares y rutas
 ├── config/environment.ts   # Lectura y validación del .env
-└── db/
-    ├── pool.ts             # Instancia de la base de datos
-    ├── adapters/           # Implementación para MySQL
-    ├── interfaces/         # Contratos de la base de datos
-    ├── migrations/         # Archivos .sql
-    ├── migration-runner.ts # Lógica de migraciones
-    ├── migrate.ts          # Comando db:migrate
-    └── migration-status.ts # Comando db:status
+├── modules/
+│   ├── auth/               # POST /login
+│   ├── accounts/           # GET /balance
+│   └── transfers/          # POST /transfer y GET /transferlist
+├── shared/
+│   ├── errors/             # AppError
+│   └── middlewares/        # Autenticación y manejo de errores
+└── db/                     # Conexión, migraciones y seed
+tests/                      # Pruebas unitarias
+postman/                    # Colección de Postman
 ```
+
+Cada módulo separa sus responsabilidades:
+
+```text
+routes → controller → service → repository → MySQL
+```
+
+| Archivo | Responsabilidad |
+| --- | --- |
+| `*.routes.ts` | Une la URL, los middlewares y el controller |
+| `*.schema.ts` | Valida los datos de entrada |
+| `*.controller.ts` | Lee la petición y responde |
+| `*.service.ts` | Aplica las reglas de negocio y las transacciones |
+| `*.repository.ts` | Ejecuta el SQL |
 
 ## Problemas comunes
 
