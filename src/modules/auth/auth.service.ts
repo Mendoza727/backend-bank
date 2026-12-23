@@ -18,7 +18,7 @@ async function login(email: string, password: string) {
 
   const token = jwt.sign(
     {
-        sub: existUser.id
+        sub: existUser.id.toString()
     },
     environment.SECURITY.JWT_SECRET,
     {
@@ -29,7 +29,7 @@ async function login(email: string, password: string) {
   return {
     token,
     user: {
-        id: existUser.id.toString(),
+        id: existUser.id,
         name: existUser.name,
         email: existUser.email
     }
