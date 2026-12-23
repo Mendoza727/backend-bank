@@ -1,3 +1,6 @@
+import type { ResultSetHeader } from "mysql2";
+import type { DatabaseConnection } from "../../db/interfaces/database.interface";
+
 import { db } from "../../db/pool";
 
 interface Account {
@@ -21,6 +24,25 @@ async function findAccountByUserId(userId: string): Promise<Account | null> {
   return rows[0] ?? null;
 }
 
+async function debitAccount(
+  connection: DatabaseConnection,
+  userId: string,
+  value: number,
+): Promise<boolean> {
+  const result = await connection.execute<ResultSetHeader>(
+    `
+      UPDATE accounts
+      SET balance = balance - ?
+      WHERE user_id = ?
+        AND balance >= ?
+    `,
+    [value, userId, value],
+  );
+
+  return result.affectedRows === 1;
+}
+
 export default {
-    findAccountByUserId
+    findAccountByUserId,
+    debitAccount
 };
