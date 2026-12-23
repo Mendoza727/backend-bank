@@ -32,7 +32,7 @@ interface TransferRow {
   transfer_date: string;
 }
 
-interface DueTransfer {
+export interface DueTransfer {
   id: number;
   user_id: number;
   value: string;

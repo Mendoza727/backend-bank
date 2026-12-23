@@ -9,10 +9,9 @@ API REST en Node.js, TypeScript y Express con base de datos MySQL.
 | Login con JWT | Listo |
 | Consulta de saldo | Listo |
 | Transferencias inmediatas, con protección contra cobros dobles | Listo |
-| Guardar transferencias agendadas | Listo |
+| Transferencias agendadas, con cobro automático | Listo |
 | Listado de transferencias | Listo |
 | Pruebas unitarias y colección de Postman | Listo |
-| Ejecutar las transferencias agendadas al llegar su fecha | **Pendiente**: quedan como `scheduled` y no se descuentan |
 | Registro de usuarios | No incluido; se usa un usuario de prueba |
 
 ## Tecnologías
@@ -164,7 +163,9 @@ Las rutas con token necesitan el header `Authorization: Bearer <token>`. El toke
 - `value` es un número mayor que 0, con máximo 2 decimales.
 - `currency` debe ser la moneda de la cuenta.
 - `payeerDocument` debe pertenecer a un destinatario existente.
-- `transferDate` usa la fecha de Bogotá. Si es hoy, descuenta el saldo; si es futura, solo agenda.
+- `transferDate` usa la fecha de Bogotá. Si es hoy, descuenta el saldo; si es futura, la agenda.
+
+**Transferencias agendadas:** al encender y luego cada minuto, el servidor cobra solo las que ya llegaron a su fecha. Si estuvo apagado ese día, las cobra al volver a encender. Si el saldo no alcanza en ese momento, quedan como `failed` y no se reintentan.
 
 **Reintentos sin cobro doble:** envía el header opcional `Idempotency-Key` con un código único por transferencia, de máximo 64 caracteres. Si repites la petición con el mismo código y los mismos datos, responde `success` sin volver a cobrar. Con otros datos, responde `400`.
 
@@ -181,7 +182,7 @@ Las rutas con token necesitan el header `Authorization: Bearer <token>`. El toke
 ]
 ```
 
-Incluye las agendadas, que se reconocen por su fecha futura.
+Incluye las agendadas, que se reconocen por su fecha futura. No incluye las fallidas (`failed`).
 
 ### Errores
 
@@ -206,7 +207,7 @@ Todos los errores de estas rutas tienen la misma forma:
 npm test
 ```
 
-No necesitan Docker, `.env` ni base de datos: las consultas están simuladas. Cubren el login, la protección de rutas, el saldo, las validaciones, las transacciones, la idempotencia y los errores. Al estar simuladas, no comprueban el SQL ni los bloqueos de MySQL.
+No necesitan Docker, `.env` ni base de datos: las consultas están simuladas. Cubren el login, la protección de rutas, el saldo, las validaciones, las transacciones, la idempotencia, el cobro de las agendadas y los errores. Al estar simuladas, no comprueban el SQL ni los bloqueos de MySQL.
 
 ### Postman
 
@@ -283,7 +284,7 @@ Para cambiar el esquema, crea un archivo nuevo en `src/db/migrations` con el sig
 
 ```text
 src/
-├── server.ts               # Arranque del servidor
+├── server.ts               # Arranque del servidor y cobro automático de agendadas
 ├── app.ts                  # Express, middlewares y rutas
 ├── config/environment.ts   # Lectura y validación del .env
 ├── modules/

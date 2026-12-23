@@ -5,17 +5,22 @@ import AppError from "../../shared/errors/app-error";
 import accountsRepository from "../accounts/accounts.repository";
 import transfersRepository from "./transfers.repository";
 import createTransferSchema from "./transfers.schema";
+import type { DueTransfer } from "./transfers.repository";
 
 type TransferInput = z.infer<typeof createTransferSchema>;
+
+function getToday(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Bogota",
+  }).format(new Date());
+}
 
 async function transfer(
   userId: string,
   input: TransferInput,
   idempotencyKey: string | null,
 ) {
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Bogota",
-  }).format(new Date());
+  const today = getToday();
 
   // 1. Si la fecha ya pasó → 400
   if (input.transferDate < today) {
@@ -144,7 +149,54 @@ async function listTransfers(userId: string) {
   }));
 }
 
+async function processTransfer(due: DueTransfer) {
+  const userId = String(due.user_id);
+  const connection = await db.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    await accountsRepository.lockAccount(connection, userId);
+
+    const debited = await accountsRepository.debitAccount(
+      connection,
+      userId,
+      Number(due.value),
+    );
+
+    const finished = await transfersRepository.finishTransfer(
+      connection,
+      due.id,
+      debited ? "completed" : "failed",
+    );
+
+    if (finished) {
+      await connection.commit();
+    } else {
+      await connection.rollback();
+    }
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function processDueTransfers() {
+  const dueTransfers = await transfersRepository.findDueTransfers(getToday());
+
+  for (const due of dueTransfers) {
+    try {
+      await processTransfer(due);
+    } catch (error) {
+      console.error(`No se pudo procesar la transferencia ${due.id}:`, error);
+    }
+  }
+}
+
 export default {
   transfer,
   listTransfers,
+  processDueTransfers
 };
