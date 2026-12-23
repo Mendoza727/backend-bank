@@ -4,7 +4,8 @@ import type { DatabaseConnection } from "../../db/interfaces/database.interface"
 import { db } from "../../db/pool";
 
 interface Account {
-  balance: string
+  id: number;
+  balance: string;
   currency: string;
 }
 
@@ -12,6 +13,7 @@ async function findAccountByUserId(userId: string): Promise<Account | null> {
   const rows = await db.query<Account[]>(
     `
             SELECT 
+                id,
                 currency, 
                 balance
             FROM accounts
