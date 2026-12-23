@@ -4,7 +4,8 @@ const createTransferSchema = z.object({
   value: z
     .number()
     .positive("El valor debe ser mayor que cero")
-    .multipleOf(0.01, "El valor admite máximo 2 decimales"),
+    .multipleOf(0.01, "El valor admite máximo 2 decimales")
+    .max(999999999999.99, "El valor es demasiado alto"),
 
   currency: z
     .string()
