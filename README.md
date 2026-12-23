@@ -58,12 +58,12 @@ DB_PASSWORD=cambia_esta_clave
 JWT_SECRET=cambia_este_secreto_de_minimo_32_caracteres
 JWT_EXPIRES_IN=900
 
-CORS_ORIGIN=http://localhost:5173
+CORS_ORIGIN=http://localhost:8081
 ```
 
-`.env.example` lista las variables, pero copiado sin rellenar no arranca. Ten en cuenta:
+También puedes copiar `.env.example`, que trae estos mismos valores. Ten en cuenta:
 
-- `NODE_ENV` acepta `development`, `production` o `test` (no `testing`, como dice el ejemplo).
+- `NODE_ENV` acepta `development`, `production` o `test`.
 - `JWT_SECRET` necesita mínimo 32 caracteres.
 - `DB_USER` no puede ser `root`: la imagen de MySQL no lo permite en `MYSQL_USER`.
 - `CORS_ORIGIN` es la URL del frontend.
@@ -88,7 +88,7 @@ docker compose up -d --build --wait db api
 npm run db:migrate
 ```
 
-Las migraciones se ejecutan desde tu máquina, no desde el contenedor: la imagen no incluye los archivos `.sql`. En esta opción la API corre con `NODE_ENV=production` y, si cambias código, debes repetir el comando con `--build`.
+Las migraciones también se pueden ejecutar dentro del contenedor con `docker compose exec api npm run db:migrate:build`. En esta opción la API corre con `NODE_ENV=production` y, si cambias código, debes repetir el comando con `--build`.
 
 No uses las dos opciones a la vez, porque ambas ocupan el puerto 3000. Para pasar de B a A:
 
