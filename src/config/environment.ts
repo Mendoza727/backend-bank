@@ -20,7 +20,7 @@ const environmentSchema = z.object({
   DB_PASSWORD: z.string().min(1),
 
   JWT_SECRET: z.string().min(32),
-  JWT_EXPIRES_IN: z.string().default("900"),
+  JWT_EXPIRES_IN: z.coerce.number().default(3600),
 
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
 });

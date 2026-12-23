@@ -56,7 +56,7 @@ DB_USER=supervisor
 DB_PASSWORD=cambia_esta_clave
 
 JWT_SECRET=cambia_este_secreto_de_minimo_32_caracteres
-JWT_EXPIRES_IN=900
+JWT_EXPIRES_IN=3600
 
 CORS_ORIGIN=http://localhost:8081
 ```
