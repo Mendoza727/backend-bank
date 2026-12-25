@@ -64,3 +64,34 @@ describe("POST /transfer", () => {
     assert.equal(transfer.mock.callCount(), 0);
   });
 });
+
+describe("GET /payees/:document", () => {
+  const mockPayee = () =>
+    mock.method(transfersService, "getPayee", async () => ({
+      document: "900000001",
+      name: "Carlos",
+    }));
+
+  it("entrega el destinatario del usuario del token", async () => {
+    const getPayee = mockPayee();
+
+    const response = await request("/payees/900000001", { headers: bearer() });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, { document: "900000001", name: "Carlos" });
+    assert.deepEqual(getPayee.mock.calls[0]?.arguments, ["1", "900000001"]);
+  });
+
+  it("rechaza sin token o con un documento demasiado largo", async () => {
+    const getPayee = mockPayee();
+
+    const noToken = await request("/payees/900000001");
+    const tooLong = await request(`/payees/${"9".repeat(21)}`, {
+      headers: bearer(),
+    });
+
+    assert.equal(noToken.status, 401);
+    assert.equal(tooLong.status, 400);
+    assert.equal(getPayee.mock.callCount(), 0);
+  });
+});

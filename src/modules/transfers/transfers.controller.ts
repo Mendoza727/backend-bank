@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import AppError from "../../shared/errors/app-error";
-import createTransferSchema from "./transfers.schema";
+import createTransferSchema, { payeeDocumentSchema } from "./transfers.schema";
 import transfersService from "./transfers.service";
 
 const MAX_KEY_LENGTH = 64;
@@ -33,7 +33,18 @@ const list: RequestHandler = async (_req, res) => {
   res.status(200).json(result);
 };
 
+const getPayee: RequestHandler = async (req, res) => {
+  const document = payeeDocumentSchema.parse(req.params.document);
+
+  const { userId } = res.locals;
+
+  const result = await transfersService.getPayee(userId, document);
+
+  res.status(200).json(result);
+};
+
 export default {
   transfer,
-  list
+  list,
+  getPayee
 };

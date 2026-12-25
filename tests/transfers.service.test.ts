@@ -221,6 +221,43 @@ describe("idempotencia", () => {
   });
 });
 
+describe("destinatarios del usuario", () => {
+  it("entrega el documento y el nombre, buscando solo entre los suyos", async () => {
+    const find = mock.method(
+      transfersRepository,
+      "findPayeeByDocument",
+      async () => ({ document: "900000001", name: "Carlos" }),
+    );
+
+    const payee = await transfersService.getPayee("7", "900000001");
+
+    assert.deepEqual(payee, { document: "900000001", name: "Carlos" });
+    assert.deepEqual(find.mock.calls[0]?.arguments, ["7", "900000001"]);
+  });
+
+  it("falla con 404 si el usuario no tiene ese destinatario", async () => {
+    mock.method(transfersRepository, "findPayeeByDocument", async () => null);
+
+    await assert.rejects(transfersService.getPayee("7", "900000001"), {
+      status: 404,
+      message: "El destinatario no existe",
+    });
+  });
+
+  it("transferir también busca solo entre los del usuario", async () => {
+    const find = mock.method(
+      transfersRepository,
+      "findPayeeByDocument",
+      async () => null,
+    );
+
+    await assert.rejects(transfersService.transfer("7", input, null), {
+      status: 400,
+    });
+    assert.deepEqual(find.mock.calls[0]?.arguments, ["7", "900000001"]);
+  });
+});
+
 describe("transfersService.listTransfers", () => {
   it("entrega cada transferencia con la forma del contrato", async () => {
     mock.method(transfersRepository, "findTransfersByAccountId", async () => [

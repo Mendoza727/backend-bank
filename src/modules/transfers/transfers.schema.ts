@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+export const payeeDocumentSchema = z
+  .string()
+  .trim()
+  .min(1, "El documento es obligatorio")
+  .max(20, "El documento no puede superar 20 caracteres");
+
 const createTransferSchema = z.object({
   value: z
     .number()
@@ -11,11 +17,7 @@ const createTransferSchema = z.object({
     .string()
     .regex(/^[A-Z]{3}$/, "La moneda debe contener exactamente 3 letras mayúsculas"),
 
-  payeerDocument: z
-    .string()
-    .trim()
-    .min(1, "El documento es obligatorio")
-    .max(20, "El documento no puede superar 20 caracteres"),
+  payeerDocument: payeeDocumentSchema,
 
   transferDate: z.iso.date({
     error: "La fecha debe tener un formato válido YYYY-MM-DD",

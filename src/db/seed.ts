@@ -12,6 +12,12 @@ const TEST_USER = {
   balance: "1000000.00",
 };
 
+const TEST_PAYEES = [
+  { document: "900000001", name: "Carlos Andrés Rodríguez" },
+  { document: "900000002", name: "María Fernanda Torres" },
+  { document: "1000000001", name: "Juan Sebastián Martínez" },
+];
+
 async function createTestUser(): Promise<void> {
   // La clave de prueba es pública: no debe existir en producción.
   if (environment.NODE_ENV === "production") {
@@ -27,7 +33,7 @@ async function createTestUser(): Promise<void> {
   const connection = await db.getConnection();
 
   try {
-    // Usuario y cuenta se guardan juntos, o no se guarda ninguno.
+    // Usuario, cuenta y destinatarios se guardan juntos, o no se guarda nada.
     await connection.beginTransaction();
 
     const user = await connection.execute<ResultSetHeader>(
@@ -39,6 +45,13 @@ async function createTestUser(): Promise<void> {
       "INSERT INTO accounts (user_id, currency, balance) VALUES (?, ?, ?)",
       [user.insertId, TEST_USER.currency, TEST_USER.balance],
     );
+
+    for (const payee of TEST_PAYEES) {
+      await connection.execute(
+        "INSERT INTO payees (user_id, document, name) VALUES (?, ?, ?)",
+        [user.insertId, payee.document, payee.name],
+      );
+    }
 
     await connection.commit();
   } catch (error) {

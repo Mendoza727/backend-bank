@@ -38,17 +38,20 @@ export interface DueTransfer {
   value: string;
 }
 
-async function findPayeeByDocument(document: string): Promise<Payee | null> {
+async function findPayeeByDocument(
+  userId: string,
+  document: string,
+): Promise<Payee | null> {
   const rows = await db.query<Payee[]>(
     `
             SELECT 
                 document,
                 name 
             FROM payees
-            WHERE document = ?
+            WHERE user_id = ? AND document = ?
             LIMIT 1
         `,
-    [document],
+    [userId, document],
   );
 
   return rows[0] ?? null;

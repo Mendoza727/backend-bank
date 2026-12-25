@@ -334,6 +334,67 @@
       "name": "Transferencias",
       "item": [
         {
+          "name": "Consultar destinatario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Entrega documento y nombre\", () => {",
+                  "  const payee = pm.response.json();",
+                  "  pm.expect(payee).to.have.all.keys(\"document\", \"name\");",
+                  "  pm.expect(payee.document).to.eql(\"900000001\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/payees/900000001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payees",
+                "900000001"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Consultar destinatario: no existe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/payees/000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payees",
+                "000000000"
+              ]
+            }
+          }
+        },
+        {
           "name": "Transferir hoy",
           "event": [
             {

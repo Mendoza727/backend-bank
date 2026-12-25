@@ -27,8 +27,9 @@ async function transfer(
     throw new AppError("La fecha de transferencia ya pasó", 400);
   }
 
-  // 2. Buscar al destinatario; si no existe → 400
+  // 2. Buscar al destinatario entre los del usuario; si no existe → 400
   const payee = await transfersRepository.findPayeeByDocument(
+    userId,
     input.payeerDocument,
   );
 
@@ -127,6 +128,16 @@ async function transfer(
   }
 }
 
+async function getPayee(userId: string, document: string) {
+  const payee = await transfersRepository.findPayeeByDocument(userId, document);
+
+  if (!payee) {
+    throw new AppError("El destinatario no existe", 404);
+  }
+
+  return { document: payee.document, name: payee.name };
+}
+
 async function listTransfers(userId: string) {
   const account = await accountsRepository.findAccountByUserId(userId);
 
@@ -198,5 +209,6 @@ async function processDueTransfers() {
 export default {
   transfer,
   listTransfers,
+  getPayee,
   processDueTransfers
 };

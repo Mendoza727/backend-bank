@@ -7,5 +7,10 @@ const transfersRoutes = Router();
 
 transfersRoutes.post("/transfer", checkToken, transfersController.transfer);
 transfersRoutes.get("/transferlist", checkToken, transfersController.list);
+transfersRoutes.get(
+  "/payees/:document",
+  checkToken,
+  transfersController.getPayee,
+);
 
 export default transfersRoutes;

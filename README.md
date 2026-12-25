@@ -105,7 +105,7 @@ docker compose stop api
 | Contraseña | `Prueba123!` |
 | Saldo inicial | 1.000.000 COP |
 
-La contraseña es pública, por eso el comando no se ejecuta con `NODE_ENV=production`. Las migraciones crean estos destinatarios:
+La contraseña es pública, por eso el comando no se ejecuta con `NODE_ENV=production`. El usuario de prueba queda con estos destinatarios:
 
 | Documento | Nombre |
 | --- | --- |
@@ -121,6 +121,7 @@ La contraseña es pública, por eso el comando no se ejecuta con `NODE_ENV=produ
 | `POST /login` | No | Inicia sesión y devuelve el token |
 | `GET /balance` | Sí | Devuelve la moneda y el saldo |
 | `POST /transfer` | Sí | Transfiere hoy o agenda para una fecha futura |
+| `GET /payees/:document` | Sí | Devuelve un destinatario del usuario |
 | `GET /transferlist` | Sí | Lista las transferencias, de la más reciente a la más antigua |
 
 Las rutas con token necesitan el header `Authorization: Bearer <token>`. El token dura lo que indique `JWT_EXPIRES_IN`, en segundos.
@@ -161,12 +162,22 @@ Las rutas con token necesitan el header `Authorization: Bearer <token>`. El toke
 
 - `value` es un número mayor que 0, con máximo 2 decimales.
 - `currency` debe ser la moneda de la cuenta.
-- `payeerDocument` debe pertenecer a un destinatario existente.
+- `payeerDocument` debe pertenecer a un destinatario del usuario.
 - `transferDate` usa la fecha de Bogotá. Si es hoy, descuenta el saldo; si es futura, la agenda.
 
 **Transferencias agendadas:** al encender y luego cada minuto, el servidor cobra solo las que ya llegaron a su fecha. Si estuvo apagado ese día, las cobra al volver a encender. Si el saldo no alcanza en ese momento, quedan como `failed` y no se reintentan.
 
 **Reintentos sin cobro doble:** envía el header opcional `Idempotency-Key` con un código único por transferencia, de máximo 64 caracteres. Si repites la petición con el mismo código y los mismos datos, responde `success` sin volver a cobrar. Con otros datos, responde `400`.
+
+### `GET /payees/:document`
+
+`GET /payees/900000001` responde:
+
+```json
+{ "document": "900000001", "name": "Carlos Andrés Rodríguez" }
+```
+
+Cada usuario solo ve y usa sus propios destinatarios. Si el documento no está entre los suyos, responde `404`, aunque otro usuario lo tenga. Todavía no hay un endpoint para agregarlos: un usuario nuevo empieza sin ninguno.
 
 ### `GET /transferlist`
 
@@ -195,7 +206,7 @@ Todos los errores de estas rutas tienen la misma forma:
 | --- | --- |
 | `400` | Datos inválidos, saldo insuficiente, fecha pasada, otra moneda o destinatario inexistente |
 | `401` | Credenciales incorrectas, o token ausente, inválido o vencido |
-| `404` | El usuario no tiene cuenta |
+| `404` | El usuario no tiene cuenta, o el destinatario consultado no está entre los suyos |
 | `500` | Error interno; el detalle solo aparece en la consola del servidor |
 
 ## Pruebas
@@ -227,7 +238,7 @@ Cada ejecución completa descuenta 1.000 COP de la cuenta de prueba y agenda una
 
    `/health` no consulta la base de datos: un `OK` solo confirma que la API está encendida.
 
-2. Base de datos: `npm run db:status` debe mostrar las migraciones `001` a `007`.
+2. Base de datos: `npm run db:status` debe mostrar las migraciones `001` a `008`.
 
 3. Tipos: `npm run typecheck` debe terminar sin errores.
 
@@ -273,7 +284,7 @@ Con `npm run dev`, presiona `Ctrl + C`. Para los contenedores:
 | `users` | Nombre, email único y hash de contraseña |
 | `currencies` | Monedas; incluye `COP`, `USD` y `BRL` |
 | `accounts` | Una cuenta por usuario, con moneda y saldo no negativo |
-| `payees` | Destinatarios: documento y nombre |
+| `payees` | Destinatarios de cada usuario: documento y nombre |
 | `transfers` | Transferencias con destinatario, valor, fecha, estado (`scheduled`, `completed`, `failed`) y clave de idempotencia |
 | `schema_migrations` | Control de migraciones aplicadas |
 
