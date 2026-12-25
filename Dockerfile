@@ -26,4 +26,6 @@ COPY --from=builder /app/src/db/migrations ./src/db/migrations
 
 EXPOSE 3000
 
-CMD ["node", "dist/server.js"]
+# Migra antes de arrancar: el cobro de agendadas consulta tablas desde el primer segundo.
+# Si la migración falla, el contenedor termina y Docker lo reinicia.
+CMD ["sh", "-c", "node dist/db/migrate.js && exec node dist/server.js"]

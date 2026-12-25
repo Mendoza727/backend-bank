@@ -84,11 +84,10 @@ npm run dev
 
 ```bash
 docker compose up -d --build --wait db api
-npm run db:migrate
 npm run db:seed
 ```
 
-Las migraciones también se pueden ejecutar dentro del contenedor con `docker compose exec api npm run db:migrate:build`. En esta opción la API corre con `NODE_ENV=production` y, si cambias código, debes repetir el comando con `--build`.
+El contenedor de la API aplica las migraciones pendientes antes de arrancar. Si una falla, la API no enciende y Docker lo reinicia; revisa `docker compose logs api`. Si `db:seed` dice que falta una tabla, espera unos segundos y repítelo. En esta opción la API corre con `NODE_ENV=production` y, si cambias código, debes repetir el comando con `--build`.
 
 No uses las dos opciones a la vez, porque ambas ocupan el puerto 3000. Para pasar de B a A:
 
